@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RoomCraft — 3D Room Designer</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <!-- Three.js is loaded from a CDN (internet needed the first time). See README.md for an offline option. -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="logo" aria-hidden="true"></span>RoomCraft</div>
+    <div class="group" role="group" aria-label="History">
+      <button type="button" class="btn" id="btnUndo" title="Undo (Ctrl+Z)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>Undo</button>
+      <button type="button" class="btn" id="btnRedo" title="Redo (Ctrl+Y)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13"/></svg>Redo</button>
+    </div>
+    <div class="spacer"></div>
+    <div class="group" role="group" aria-label="Design">
+      <button type="button" class="btn" id="btnSave" title="Save this design in your browser"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>Save</button>
+      <button type="button" class="btn" id="btnOpen" title="Open a saved design"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Open</button>
+      <button type="button" class="btn" id="btnReset" title="Restore the original room"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Reset room</button>
+    </div>
+    <div class="group" role="group" aria-label="Help">
+      <button type="button" class="btn" id="btnTest" title="Run the usability test"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9zM9 14l2 2 4-4"/></svg>Usability test</button>
+      <button type="button" class="btn" id="btnHelp" title="Controls and shortcuts"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/></svg>Help</button>
+    </div>
+  </header>
+
+  <main class="app">
+    <aside class="sidebar" aria-label="Furniture library">
+      <h2>Furniture</h2>
+      <input id="search" type="search" placeholder="Search furniture" aria-label="Search furniture" autocomplete="off">
+      <p class="muted small">Click a piece to add it to the room.</p>
+      <div id="library"></div>
+    </aside>
+
+    <section class="stage" aria-label="3D room">
+      <div id="viewport"></div>
+
+      <div class="camera-tools" role="toolbar" aria-label="Camera controls">
+        <div class="seg-group" role="group" aria-label="Camera views">
+          <button type="button" class="seg" data-view="corner" title="Corner view">Corner</button>
+          <button type="button" class="seg" data-view="front" title="Front view">Front</button>
+          <button type="button" class="seg" data-view="side" title="Side view">Side</button>
+          <button type="button" class="seg" data-view="top" title="Top-down view">Top</button>
+        </div>
+        <button type="button" class="icon-btn" id="orbitL" title="Rotate camera left" aria-label="Rotate camera left"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
+        <button type="button" class="icon-btn" id="orbitR" title="Rotate camera right" aria-label="Rotate camera right"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
+        <button type="button" class="icon-btn" id="zoomOut" title="Zoom out" aria-label="Zoom out"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+        <button type="button" class="icon-btn" id="zoomIn" title="Zoom in" aria-label="Zoom in"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        <label class="check"><input type="checkbox" id="snapToggle" checked> Snap to grid</label>
+      </div>
+
+      <div class="hint" id="hint">
+        <span><b>Drag</b> furniture to move it · <b>Drag the floor</b> to look around · <b>Scroll</b> to zoom · <b>Right-drag</b> to pan</span>
+        <button type="button" class="icon-x" id="hintClose" aria-label="Dismiss tip">×</button>
+      </div>
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+      <div class="test-panel" id="testPanel" hidden></div>
+    </section>
+
+    <aside class="panel" aria-label="Customize">
+      <section>
+        <h2>Room</h2>
+        <h3>Wall color</h3>
+        <div class="swatches" id="wallSwatches"></div>
+        <label class="picker">Custom color <input type="color" id="wallPicker" value="#f1ede6"></label>
+        <h3>Floor</h3>
+        <div class="floor-grid" id="floorOptions"></div>
+      </section>
+
+      <section>
+        <h2>Selected furniture</h2>
+        <p class="empty" id="selEmpty">Click a piece of furniture in the room to change its style, color, angle and size.</p>
+        <div id="selPanel" hidden>
+          <p class="sel-name" id="selName"></p>
+          <h3>Style</h3>
+          <div class="seg-group wrap" id="styleOptions"></div>
+          <h3>Color</h3>
+          <div class="swatches" id="colorSwatches"></div>
+          <label class="picker">Custom color <input type="color" id="colorPicker" value="#6c7a89"></label>
+          <h3>Rotate <span class="val" id="rotVal">0°</span></h3>
+          <div class="row">
+            <button type="button" class="icon-btn" id="rotL" title="Rotate left 15° (Shift+R)" aria-label="Rotate left 15 degrees"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
+            <input type="range" id="rotSlider" min="0" max="359" step="1" value="0" aria-label="Rotation in degrees">
+            <button type="button" class="icon-btn" id="rotR" title="Rotate right 15° (R)" aria-label="Rotate right 15 degrees"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
+          </div>
+          <h3>Size <span class="val" id="sizeVal">100%</span></h3>
+          <input type="range" id="sizeSlider" min="60" max="150" step="5" value="100" aria-label="Size in percent">
+          <div class="row buttons">
+            <button type="button" class="btn" id="btnDup" title="Duplicate (Ctrl+D)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Duplicate</button>
+            <button type="button" class="btn danger" id="btnRemove" title="Remove (Delete)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>Remove</button>
+          </div>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <dialog id="saveDialog" aria-labelledby="saveTitle">
+    <h2 id="saveTitle">Your designs</h2>
+    <form id="saveForm" class="save-form">
+      <input id="saveName" type="text" value="My room" maxlength="40" aria-label="Design name" autocomplete="off">
+      <button type="submit" class="btn primary">Save current design</button>
+    </form>
+    <ul id="saveList" class="save-list"></ul>
+    <div class="dialog-actions"><button type="button" class="btn" data-close>Close</button></div>
+  </dialog>
+
+  <dialog id="helpDialog" aria-labelledby="helpTitle">
+    <h2 id="helpTitle">How to use RoomCraft</h2>
+    <ul class="help">
+      <li><b>Add furniture:</b> click a piece in the Furniture list.</li>
+      <li><b>Move:</b> drag a piece across the floor. It stops at walls and other furniture.</li>
+      <li><b>Rotate / resize:</b> use the panel on the right, or press <kbd>R</kbd> (<kbd>Shift</kbd>+<kbd>R</kbd> the other way) and <kbd>[</kbd> <kbd>]</kbd>.</li>
+      <li><b>Nudge:</b> arrow keys move the selected piece by 10 cm.</li>
+      <li><b>Remove:</b> the Remove button or <kbd>Delete</kbd>. <b>Duplicate:</b> <kbd>Ctrl</kbd>+<kbd>D</kbd>.</li>
+      <li><b>Undo / redo:</b> <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd>.</li>
+      <li><b>Camera:</b> drag the floor or walls to orbit, scroll to zoom, right-drag to pan, or use the view buttons.</li>
+      <li><b>Save:</b> designs are stored in this browser only.</li>
+    </ul>
+    <div class="dialog-actions"><button type="button" class="btn primary" data-close>Got it</button></div>
+  </dialog>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
